@@ -8,7 +8,7 @@ permissions:
   contents: read
 concurrency:
   group: webview2-poc-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 jobs:
   build:
     if: github.ref == 'refs/heads/poc/webview2-chatgpt'
@@ -44,6 +44,19 @@ jobs:
       - name: Check installed controllers, editor Dock and uninstall
         shell: pwsh
         run: ./experiments/webview2/check-installed.ps1 -Msi "$env:DIST\PhotoCraft-WebView2-PoC-x64.msi"
+      - name: Record installer and test results
+        if: ${{ !cancelled() && hashFiles('dist/browser-poc/*.msi') != '' }}
+        shell: pwsh
+        run: |
+          $evidence = @("$env:DIST/SHA256.txt", "$env:DIST/runner-results.txt")
+          foreach ($file in $evidence) {
+            if (Test-Path $file) {
+              Get-Content -LiteralPath $file | ForEach-Object {
+                Write-Output "::notice title=WebView2 PoC::$($_.Replace('%', '%25'))"
+                Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Value "- $_"
+              }
+            }
+          }
       - name: Upload installer and evidence
         if: ${{ !cancelled() && hashFiles('dist/browser-poc/*.msi') != '' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9

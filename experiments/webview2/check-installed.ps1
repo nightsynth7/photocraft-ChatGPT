@@ -12,7 +12,7 @@ try {
     if (!(Test-Path "$dir/PhotoCraft-WebView2.exe") -or !(Test-Path "$dir/BrowserHost.exe")) { throw 'Missing installed executable' }
     'Per-user isolated install OK' | Add-Content $result
     $failed = @()
-    foreach ($mode in 'A','B') {
+    foreach ($mode in 'A','B','downloads') {
         $sw=[Diagnostics.Stopwatch]::StartNew()
         $p=Start-Process "$dir/BrowserHost.exe" -ArgumentList "--smoke $mode" -PassThru
         if (!$p.WaitForExit(65000)) {
@@ -20,7 +20,7 @@ try {
             "Controller $mode timeout" | Add-Content $result
             $failed += $mode
         } else {
-            "Controller $mode local about:blank exit=$($p.ExitCode); total_ms=$($sw.ElapsedMilliseconds)" | Add-Content $result
+            "Local WebView2 smoke $mode exit=$($p.ExitCode); total_ms=$($sw.ElapsedMilliseconds)" | Add-Content $result
             if ($p.ExitCode -ne 0) { $failed += $mode }
         }
     }

@@ -12,7 +12,7 @@ using Forms = System.Windows.Forms;
 
 namespace PhotoCraft.BrowserExperiment
 {
-    internal sealed class BrowserPanel : IDisposable
+    internal sealed partial class BrowserPanel : IDisposable
     {
         internal readonly DockPanel RootVisual = new DockPanel();
         private readonly Grid content = new Grid();

@@ -25,7 +25,7 @@ namespace PhotoCraft.BrowserExperiment
         [STAThread]
         static int Main(string[] args)
         {
-            bool smoke = args.Length == 2 && args[0] == "--smoke" && (args[1] == "A" || args[1] == "B");
+            bool smoke = args.Length == 2 && args[0] == "--smoke" && (args[1] == "A" || args[1] == "B" || args[1] == "downloads");
             if (!smoke && (args.Length != 1 || !long.TryParse(args[0], out _))) return 2;
             var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
             // Only the CI harness owns a top-level *test parent*. The shipping path always
@@ -57,7 +57,7 @@ namespace PhotoCraft.BrowserExperiment
                 {
                     if (smoke)
                     {
-                        bool ok = await panel.Smoke(args[1]);
+                        bool ok = args[1] == "downloads" ? await panel.SmokeDownloads() : await panel.Smoke(args[1]);
                         app.Shutdown(ok ? 0 : 5);
                     }
                     else await panel.Start(false);

@@ -40,7 +40,12 @@ impl Default for Runtime {
 /// Help ▸ Check for Updates: starts a check whose outcome the result window shows.
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn check(app: &mut PhotocraftApp, _ctx: &egui::Context, _params: Value) -> Result<Value, String> {
-    let updater = app.updates_rt.updater.as_mut().ok_or("Nightly updates are managed by ArtCraft Launcher")?;
+    let unavailable = if cfg!(feature = "webview2-poc") {
+        "Install an updated experimental MSI to update this build"
+    } else {
+        "Nightly updates are managed by ArtCraft Launcher"
+    };
+    let updater = app.updates_rt.updater.as_mut().ok_or(unavailable)?;
     updater.check_now();
     app.ui.updates_open = true;
     Ok(serde_json::json!({"status": "checking"}))
@@ -238,8 +243,8 @@ mod profile_tests {
                 calls.set(calls.get() + 1);
                 42
             }),
-            Some(42)
+            (!cfg!(feature = "webview2-poc")).then_some(42)
         );
-        assert_eq!(calls.get(), 1);
+        assert_eq!(calls.get(), i32::from(!cfg!(feature = "webview2-poc")));
     }
 }
