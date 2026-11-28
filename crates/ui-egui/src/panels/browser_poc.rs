@@ -58,3 +58,44 @@ pub(crate) fn sync(app: &mut PhotocraftApp, ctx: &Context) {
         app.ui.status = message;
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use egui_kittest::Harness;
+    use std::sync::{Arc, Mutex};
+
+    #[test]
+    fn dock_tracks_cached_frames_tab_visibility_and_display_scale() {
+        let mut sizes = Vec::new();
+        for scale in [1.0, 1.25, 1.5] {
+            let last = Arc::new(Mutex::new(None));
+            let observed = Arc::clone(&last);
+            let mut harness = Harness::builder().with_size(egui::vec2(1440.0, 960.0)).with_pixels_per_point(scale).build_eframe(move |cc| {
+                PhotocraftApp::setup_context(&cc.egui_ctx, Default::default());
+                let services = crate::Services {
+                    browser_poc: Some(Box::new(move |rect| {
+                        *observed.lock().unwrap() = rect;
+                        Ok(())
+                    })),
+                    ..Default::default()
+                };
+                let mut app = PhotocraftApp::with_context(cc.egui_ctx.clone(), photocraft_engine::Session::new(), services);
+                app.run("file.new", serde_json::json!({"width": 64, "height": 64})).unwrap();
+                super::super::panel_docking::show_panel(&mut app, "chatgptBrowser", Some(true)).unwrap();
+                app
+            });
+            harness.run_steps(8);
+            let [x, y, w, h] = last.lock().unwrap().expect("a selected browser tab has bounds");
+            assert!(x >= 0 && y >= 0 && w > 0 && h > 0);
+            assert!(x + w <= (1440.0 * scale) as i32 + 1 && y + h <= (960.0 * scale) as i32 + 1);
+            sizes.push([w, h]);
+            super::super::panel_docking::show_panel(harness.state_mut(), "chatgptBrowser", Some(false)).unwrap();
+            harness.run_steps(3);
+            assert_eq!(*last.lock().unwrap(), None);
+        }
+        for pair in sizes.windows(2) {
+            assert!(pair[1][0] > pair[0][0] && pair[1][1] > pair[0][1], "physical Dock body sizes {sizes:?}");
+        }
+    }
+}

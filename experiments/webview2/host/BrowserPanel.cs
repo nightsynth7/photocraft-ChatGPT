@@ -26,6 +26,9 @@ namespace PhotoCraft.BrowserExperiment
         private CoreWebView2Environment environment;
         private string folder = Path.Combine(Program.Root, "Downloads");
         private bool composition, busy, disposed;
+        private long startupMs;
+        private readonly string runnerMode = Environment.GetEnvironmentVariable("GITHUB_ACTIONS") == "true"
+            ? Environment.GetEnvironmentVariable("PHOTOCRAFT_POC_TEST") : null;
 
         internal BrowserPanel(bool smoke)
         {
@@ -85,8 +88,39 @@ namespace PhotoCraft.BrowserExperiment
                 }
                 var view = await AddTab();
                 var core = view.CoreWebView2;
-                state.Text = $"{(composition ? "Composition" : "Child HWND")} · ready {clock.ElapsedMilliseconds} ms";
-                if (!smoke) core.Navigate(Program.Home);
+                startupMs = clock.ElapsedMilliseconds;
+                state.Text = $"{(composition ? "Composition" : "Child HWND")} · ready {startupMs} ms";
+                if (!smoke)
+                {
+                    var initialUrl = runnerMode == "blank" ? "about:blank" : Program.Home;
+                    if (runnerMode == "blank" || runnerMode == "online")
+                    {
+                        var navigationClock = Stopwatch.StartNew();
+                        ulong? navigationId = null;
+                        EventHandler<CoreWebView2NavigationStartingEventArgs> starting = null;
+                        starting = (_, e) =>
+                        {
+                            if (e.Uri != initialUrl) return;
+                            navigationId = e.NavigationId;
+                            core.NavigationStarting -= starting;
+                        };
+                        core.NavigationStarting += starting;
+                        EventHandler<CoreWebView2NavigationCompletedEventArgs> completed = null;
+                        completed = (_, e) =>
+                        {
+                            if (e.NavigationId != navigationId) return;
+                            core.NavigationCompleted -= completed;
+                            // The CI trace contains only the initial navigation's native counters.
+                            var line = $"runtime={environment.BrowserVersionString} startup_ms={startupMs} " +
+                                $"navigation_ms={navigationClock.ElapsedMilliseconds} http={e.HttpStatusCode} " +
+                                $"success={e.IsSuccess} error={e.WebErrorStatus}";
+                            try { File.WriteAllText(Path.Combine(Path.GetTempPath(), "photocraft-poc-" + runnerMode + ".txt"), line); }
+                            catch (IOException) { }
+                        };
+                        core.NavigationCompleted += completed;
+                    }
+                    core.Navigate(initialUrl);
+                }
                 return true;
             }
             catch (WebView2RuntimeNotFoundException)
@@ -134,7 +168,7 @@ namespace PhotoCraft.BrowserExperiment
                 core.NavigationCompleted += (_, e) =>
                 {
                     if (Current == core) state.Text = e.IsSuccess
-                        ? $"{(composition ? "Composition" : "Child HWND")} · navigation {navClock.ElapsedMilliseconds} ms"
+                        ? $"{(composition ? "Composition" : "Child HWND")} · ready {startupMs} ms · navigation {navClock.ElapsedMilliseconds} ms"
                         : $"Navigation failed: {e.WebErrorStatus}";
                 };
                 core.NewWindowRequested += async (_, e) =>

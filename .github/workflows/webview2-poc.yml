@@ -41,7 +41,7 @@ jobs:
       - name: Build isolated installer using PhotoCraft Windows packaging
         shell: pwsh
         run: ./packaging/windows/package.ps1 -Arch x64 -WebView2Poc
-      - name: Install, check both child controllers and uninstall
+      - name: Check installed controllers, editor Dock and uninstall
         shell: pwsh
         run: ./experiments/webview2/check-installed.ps1 -Msi "$env:DIST\PhotoCraft-WebView2-PoC-x64.msi"
       - name: Upload installer and evidence
@@ -53,5 +53,5 @@ jobs:
             dist/browser-poc/*.msi
             dist/browser-poc/SHA256.txt
             dist/browser-poc/runner-results.txt
-            experiments/webview2/START-RU.txt
+            dist/browser-poc/START-RU.txt
           if-no-files-found: error

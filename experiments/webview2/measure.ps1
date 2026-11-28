@@ -21,6 +21,7 @@ $a = Sample
 $timer=[Diagnostics.Stopwatch]::StartNew()
 Start-Sleep -Seconds $Seconds
 $b = Sample
+$timer.Stop()
 $cpuSeconds=0
 foreach ($key in $b.Cpu.Keys) { if ($a.Cpu.ContainsKey($key)) { $cpuSeconds += $b.Cpu[$key] - $a.Cpu[$key] } }
 $gpu = $null

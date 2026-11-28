@@ -22,6 +22,7 @@ Copy-Item "$root/NOTICE" $licenses
 if ($env:CRAFT_FONTS_DIR) {
   Get-ChildItem "$env:CRAFT_FONTS_DIR/fonts/*/OFL.txt" | ForEach-Object { Copy-Item $_.FullName (Join-Path $licenses "OFL-$($_.Directory.Name).txt") }
 }
+Copy-Item "$PSScriptRoot/START-RU.txt" $Dist
 $msi = Join-Path $Dist 'PhotoCraft-WebView2-PoC-x64.msi'
 wix build "$PSScriptRoot/installer.wxs" -arch x64 -d "Stage=$stage" -d "Version=$Version" -o $msi
 if ($LASTEXITCODE -or !(Test-Path $msi)) { throw 'PoC MSI build failed' }

@@ -25,6 +25,8 @@ try {
         }
     }
     if ($failed.Count) { throw "Controller smoke failed: $failed" }
+    python "$PSScriptRoot/check-dock.py" "$dir" "$result"
+    if ($LASTEXITCODE) { throw 'Installed Dock check failed' }
 } finally {
     Installer '/x'
     if ((Test-Path "$dir/BrowserHost.exe") -or (Test-Path "$dir/PhotoCraft-WebView2.exe")) { throw 'Uninstall left binaries' }
