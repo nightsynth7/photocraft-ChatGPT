@@ -1,0 +1,57 @@
+name: PhotoCraft WebView2 PoC
+on:
+  push:
+    branches: [poc/webview2-chatgpt]
+    paths-ignore: ['docs/WEBVIEW2-POC-REPORT.md']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: webview2-poc-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    if: github.ref == 'refs/heads/poc/webview2-chatgpt'
+    runs-on: windows-2022
+    timeout-minutes: 180
+    env:
+      DIST: ${{ github.workspace }}\dist\browser-poc
+      CARGO_INCREMENTAL: '0'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: storytold/craft-common-actions/actions/checkout-craft-i18n@main
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: storytold/craft-fonts
+          ref: cc9269cd8d8258785dac603fba3122e5d2556795
+          path: craft-fonts
+          persist-credentials: false
+      - name: Configure Windows build
+        shell: pwsh
+        run: |
+          "CRAFT_FONTS_DIR=$pwd\craft-fonts" >> $env:GITHUB_ENV
+          "CRAFT_FONTS_REQUIRED=1" >> $env:GITHUB_ENV
+          rustc --version
+          dotnet tool install --tool-path "$env:RUNNER_TEMP\wix" wix --version 5.0.2
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          "$env:RUNNER_TEMP\wix" >> $env:GITHUB_PATH
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0
+      - name: Build isolated installer using PhotoCraft Windows packaging
+        shell: pwsh
+        run: ./packaging/windows/package.ps1 -Arch x64 -WebView2Poc
+      - name: Install, check both child controllers and uninstall
+        shell: pwsh
+        run: ./experiments/webview2/check-installed.ps1 -Msi "$env:DIST\PhotoCraft-WebView2-PoC-x64.msi"
+      - name: Upload installer and evidence
+        if: ${{ !cancelled() && hashFiles('dist/browser-poc/*.msi') != '' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: PhotoCraft-WebView2-PoC-Windows-x64
+          path: |
+            dist/browser-poc/*.msi
+            dist/browser-poc/SHA256.txt
+            dist/browser-poc/runner-results.txt
+            experiments/webview2/START-RU.txt
+          if-no-files-found: error

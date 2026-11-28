@@ -101,6 +101,8 @@ const BRUSHES_HEIGHTS: DockHeights = DockHeights::new(170.0).compact(120.0).fill
 /// Every registered panel: the docked panels in their groups' one tab order, top to bottom, then the panels that
 /// float or open below the canvas.
 pub(crate) static PANELS: &[PanelEntry] = &[
+    #[cfg(feature = "webview2-poc")]
+    panel("chatgptBrowser", || tl!("ChatGPT Browser").to_string(), "info", LEAST, super::browser_poc::body),
     PanelEntry { min: [0.0, 0.0], ..panel(TOOLBAR, || tl!("Tools").to_string(), "move", 0.0, drawn_by_group_view) },
     // The Color panel sizes its field to the group and scrolls its slider modes itself (#6000).
     PanelEntry {
@@ -303,7 +305,10 @@ pub(crate) fn run_fired(app: &mut PhotocraftApp, ctx: &egui::Context, command: &
 /// of icons.
 pub(crate) const LEGACY_GROUPS: &[(&str, &[&str])] = &[
     ("color", &["color", "swatches", "gradients", "patterns"]),
+    #[cfg(not(feature = "webview2-poc"))]
     ("properties", &["properties", "adjustments"]),
+    #[cfg(feature = "webview2-poc")]
+    ("properties", &["properties", "adjustments", "chatgptBrowser"]),
     ("character", &["character", "paragraph"]),
     ("navigator", &["navigator", "histogram", "info"]),
     ("history", &["history", "actions", "layerComps"]),

@@ -326,6 +326,8 @@ impl eframe::App for PhotocraftApp {
             self.ui.status_error = true;
         }
         self.ui_frame(ui, frame);
+        #[cfg(feature = "webview2-poc")]
+        crate::panels::browser_poc::sync(self, ui.ctx());
     }
 }
 

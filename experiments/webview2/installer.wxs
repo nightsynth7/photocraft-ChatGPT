@@ -1,0 +1,23 @@
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <Package Name="PhotoCraft WebView2 PoC" Manufacturer="PhotoCraft Experiment" Version="$(var.Version)"
+           UpgradeCode="7D33BE6B-A06F-4CD8-BCAB-68F244E72A25" Scope="perUser" Compressed="yes">
+    <MajorUpgrade AllowSameVersionUpgrades="yes" DowngradeErrorMessage="A newer browser experiment is installed." />
+    <MediaTemplate EmbedCab="yes" />
+    <StandardDirectory Id="LocalAppDataFolder">
+      <Directory Id="ProgramsFolder" Name="Programs"><Directory Id="INSTALLFOLDER" Name="PhotoCraft-WebView2-PoC" /></Directory>
+    </StandardDirectory>
+    <StandardDirectory Id="ProgramMenuFolder" />
+    <Feature Id="BrowserExperiment"><ComponentGroupRef Id="Payload" /></Feature>
+  </Package>
+  <Fragment>
+    <ComponentGroup Id="Payload" Directory="INSTALLFOLDER">
+      <Component Id="Editor" Guid="250B66E8-B64B-4A2B-B31F-6221550C2C07">
+        <File Id="EditorExe" Source="$(var.Stage)/PhotoCraft-WebView2.exe" KeyPath="yes">
+          <Shortcut Id="BrowserShortcut" Directory="ProgramMenuFolder" Name="PhotoCraft WebView2 PoC" WorkingDirectory="INSTALLFOLDER" Advertise="yes" />
+        </File>
+      </Component>
+      <Files Include="$(var.Stage)/*"><Exclude Files="$(var.Stage)/PhotoCraft-WebView2.exe" /></Files>
+      <Files Include="$(var.Stage)/notices/**" Directory="INSTALLFOLDER" Subdirectory="notices" />
+    </ComponentGroup>
+  </Fragment>
+</Wix>

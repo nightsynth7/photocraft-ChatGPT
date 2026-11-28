@@ -207,6 +207,10 @@ fn spec(specs: &DockSpecs, panel: &str) -> PanelSpec {
     if let Some([width, height]) = entry.float_size {
         spec = spec.float_size(egui::vec2(width, height));
     }
+    #[cfg(feature = "webview2-poc")]
+    if panel == "chatgptBrowser" {
+        spec = spec.allow_native(false);
+    }
     if panel == TOOLBAR {
         // The toolbar floats in the main window, as production's: its tooltips, tool flyouts and Edit Toolbar drawer
         // open beside the one-button-wide rail, which its own OS window would clip.
@@ -291,6 +295,11 @@ pub(crate) fn body(app: &mut PhotocraftApp, ui: &mut egui::Ui, id: &str) {
 /// once, when it commits: the area's `edit` says whether its gesture is still running.
 pub(crate) fn show(app: &mut PhotocraftApp, ui: &mut egui::Ui, panels_hidden: bool) {
     let ctx = ui.ctx().clone();
+    #[cfg(feature = "webview2-poc")]
+    if !panels_hidden {
+        let pass = ctx.cumulative_pass_nr();
+        ctx.data_mut(|d| d.insert_temp(egui::Id::unique("webview-dock-pass"), pass));
+    }
     let workspace = app.ui.docking.clone();
     let locked = app.workspaces.set.locked;
     let auto_collapse = app.session.prefs().workspace.auto_collapse_icon_panels;

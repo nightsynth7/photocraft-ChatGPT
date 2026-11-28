@@ -32,6 +32,7 @@ pub fn identity() -> LaunchIdentity {
 
 pub const fn id_for(identity: LaunchIdentity) -> &'static str {
     match identity {
+        LaunchIdentity::Stable if cfg!(feature = "webview2-poc") => "ai.storyteller.photocraft.webview2-poc",
         LaunchIdentity::Stable => APP_ID,
         LaunchIdentity::NightlyV1 => "ai.storyteller.photocraft.nightly-v1",
     }
@@ -43,6 +44,7 @@ pub fn app_id() -> &'static str {
 
 pub const fn name_for(identity: LaunchIdentity) -> &'static str {
     match identity {
+        LaunchIdentity::Stable if cfg!(feature = "webview2-poc") => "PhotoCraft WebView2 PoC",
         LaunchIdentity::Stable => "PhotoCraft",
         LaunchIdentity::NightlyV1 => "PhotoCraft Nightly",
     }

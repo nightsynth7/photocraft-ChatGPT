@@ -19,7 +19,7 @@ pub(crate) struct Runtime {
 
 #[cfg(not(target_arch = "wasm32"))]
 fn stable_updater<T>(identity: crate::os_window::LaunchIdentity, make: impl FnOnce() -> T) -> Option<T> {
-    crate::os_window::stable_services_for(identity).then(make)
+    (!cfg!(feature = "webview2-poc") && crate::os_window::stable_services_for(identity)).then(make)
 }
 
 impl Default for Runtime {

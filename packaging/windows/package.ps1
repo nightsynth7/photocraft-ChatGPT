@@ -23,6 +23,7 @@
 #>
 param(
   [ValidateSet('x64', 'x86', 'arm64')] [string] $Arch = 'x64',
+  [switch] $WebView2Poc,
   [switch] $SkipBuild,
   [switch] $Nightly,
   [switch] $BuildOnly
@@ -63,6 +64,7 @@ if (-not $Nightly) {
 
 Write-Output "PhotoCraft $Version for Windows $Arch ($Target)"
 
+if ($WebView2Poc -and ($Nightly -or $Arch -ne 'x64')) { throw 'The browser PoC is a separate x64 package' }
 if ($Nightly) {
   & (Join-Path $PSScriptRoot 'nightly.ps1') -Arch $Arch -Version $Version -Target $Target -TargetDir $TargetDir -Dist $Dist -SkipBuild:$SkipBuild -BuildOnly:$BuildOnly
   return
@@ -77,10 +79,18 @@ if (-not $SkipBuild) {
   [Environment]::SetEnvironmentVariable($flagVar, '-C target-feature=+crt-static')
   # Fail the build (rather than warn) if the icon/VERSIONINFO can't be embedded.
   $env:PHOTOCRAFT_REQUIRE_WINRES = '1'
-  Invoke-Native "cargo build ($Target)" { cargo build --release --locked -p photocraft -p photocraft-cli --features heif --target $Target }
+  if ($WebView2Poc) {
+    Invoke-Native "cargo build browser PoC ($Target)" { cargo build --release --locked -p photocraft --features 'heif,webview2-poc' --target $Target }
+  } else {
+    Invoke-Native "cargo build ($Target)" { cargo build --release --locked -p photocraft -p photocraft-cli --features heif --target $Target }
+  }
 }
 
 $Bin = Join-Path $TargetDir "$Target\release"
+if ($WebView2Poc) {
+  & (Join-Path $Root 'experiments/webview2/package.ps1') -Editor (Join-Path $Bin 'photocraft.exe') -Dist $Dist -Version $MsiVersion
+  return
+}
 
 # Check both binaries' PE headers before packaging. Machine (COFF header) must match -Arch, so an
 # x64 build can never ship labelled arm64. Subsystem (optional header): 2 = Windows GUI, 3 = console.

@@ -21,6 +21,8 @@ pub(crate) mod blend_preview;
 #[cfg(test)]
 mod blend_rows_tests;
 pub(super) mod brand;
+#[cfg(feature = "webview2-poc")]
+pub(crate) mod browser_poc;
 pub mod brush_panel;
 pub mod brush_preview;
 pub mod brush_sections;

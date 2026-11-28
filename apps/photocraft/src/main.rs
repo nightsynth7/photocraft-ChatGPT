@@ -34,6 +34,8 @@ mod app_icon;
 #[cfg(target_os = "macos")]
 mod apple_events;
 #[cfg(test)]
+#[cfg(all(windows, feature = "webview2-poc"))]
+mod browser_poc;
 mod build_channel;
 mod build_flavor;
 mod caps_lock;
@@ -490,6 +492,15 @@ fn prepare_launch() -> Option<Vec<std::ffi::OsString>> {
 static ALLOCATOR: mimalloc::MiMalloc = mimalloc::MiMalloc;
 
 fn main() -> eframe::Result {
+    #[cfg(all(windows, feature = "webview2-poc"))]
+    match browser_poc::isolated_launch() {
+        Ok(false) => {}
+        Ok(true) => return Ok(()),
+        Err(e) => {
+            report_launch_profile_error(&format!("Cannot open the separate experiment profile: {e}"));
+            return Ok(());
+        }
+    }
     let Some(arguments) = prepare_launch() else { return Ok(()) };
 
     // Before anything starts a thread: may re-execute this process with glibc tuned to return
@@ -501,7 +512,8 @@ fn main() -> eframe::Result {
     let logger = logging::install();
     crash_guard::install_hook();
     #[cfg(not(target_arch = "wasm32"))]
-    if !launch_profile::current().is_nightly()
+    if !cfg!(feature = "webview2-poc")
+        && !launch_profile::current().is_nightly()
         && let Some(done) = craft_update::self_update::finish(&photocraft_ui_egui::UPDATE_APP, &std::env::args_os().skip(1).collect::<Vec<_>>())
     {
         if let Err(e) = done {
@@ -699,6 +711,8 @@ fn main() -> eframe::Result {
                 craft::host::Wake::new(move || ctx.request_repaint())
             };
             let mut services = services::native(automation, wake);
+            #[cfg(all(windows, feature = "webview2-poc"))]
+            browser_poc::install(cc, &mut services);
             services.preset_store = presets;
             #[cfg(target_os = "linux")]
             let display = tablet::DisplayKind::of(cc);

@@ -515,6 +515,9 @@ pub type TabletPollFn = Box<dyn FnMut(bool)>;
 /// I/O dependencies.
 #[derive(Default)]
 pub struct Services {
+    /// Positions the experimental browser child in root client pixels. None hides its HWND.
+    #[cfg(feature = "webview2-poc")]
+    pub browser_poc: Option<Box<dyn FnMut(Option<[i32; 4]>) -> Result<(), String>>>,
     /// Explicit interactive SVG smart-object editing; unavailable in browser and automation.
     pub open_external_svg: Option<OpenExternalSvgFn>,
     /// A capture source for the screen picker; `None` uses the platform capture (`ScreenPick::tick`).
