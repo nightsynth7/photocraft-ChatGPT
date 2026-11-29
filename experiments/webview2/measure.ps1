@@ -6,7 +6,7 @@ if ($editors.Count -ne 1) { throw 'Open exactly one experiment window.' }
 $editor = $editors[0]
 # Only descendants of this instance. Do not include unrelated Edge or other WebView2 users.
 function Sample {
-  $rows = @(Get-CimInstance Win32_Process -Property ProcessId,ParentProcessId)
+  $rows = @(Get-CimInstance Win32_Process -Property ProcessId,ParentProcessId -OperationTimeoutSec 8)
   $ids = @([int]$editor.Id)
   do {
     $new = @($rows | Where-Object { $ids -contains [int]$_.ParentProcessId -and $ids -notcontains [int]$_.ProcessId } | ForEach-Object { [int]$_.ProcessId })
@@ -26,7 +26,7 @@ $cpuSeconds=0
 foreach ($key in $b.Cpu.Keys) { if ($a.Cpu.ContainsKey($key)) { $cpuSeconds += $b.Cpu[$key] - $a.Cpu[$key] } }
 $gpu = $null
 try {
-  $gpu = (Get-CimInstance Win32_PerfFormattedData_GPUPerformanceCounters_GPUEngine -ErrorAction Stop |
+  $gpu = (Get-CimInstance Win32_PerfFormattedData_GPUPerformanceCounters_GPUEngine -OperationTimeoutSec 8 -ErrorAction Stop |
     Where-Object { $_.Name -match '^pid_(\d+)_' -and $b.Cpu.ContainsKey([int]$Matches[1]) } |
     Measure-Object UtilizationPercentage -Maximum).Maximum
 } catch { }

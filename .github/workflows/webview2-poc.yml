@@ -53,7 +53,7 @@ jobs:
           }
   build:
     concurrency:
-      group: webview2-native-${{ github.ref }}
+      group: webview2-package-${{ github.sha }}
       cancel-in-progress: false
     if: github.ref == 'refs/heads/poc/webview2-chatgpt'
     runs-on: windows-2022
@@ -111,7 +111,17 @@ jobs:
       - name: Build isolated installer using PhotoCraft Windows packaging
         shell: pwsh
         run: ./packaging/windows/package.ps1 -Arch x64 -WebView2Poc -SkipBuild
+      - name: Upload Windows installer and instructions
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: PhotoCraft-WebView2-PoC-Windows-x64
+          path: |
+            dist/browser-poc/*.msi
+            dist/browser-poc/SHA256.txt
+            dist/browser-poc/START-RU.txt
+          if-no-files-found: error
       - name: Check installed controllers, editor Dock and uninstall
+        timeout-minutes: 15
         shell: pwsh
         run: ./experiments/webview2/check-installed.ps1 -Msi "$env:DIST\PhotoCraft-WebView2-PoC-x64.msi"
       - name: Record installer and test results
@@ -127,15 +137,13 @@ jobs:
               }
             }
           }
-      - name: Upload installer and evidence
+      - name: Upload Windows test evidence
         if: ${{ !cancelled() && hashFiles('dist/browser-poc/*.msi') != '' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: PhotoCraft-WebView2-PoC-Windows-x64
+          name: PhotoCraft-WebView2-PoC-Windows-checks
           path: |
-            dist/browser-poc/*.msi
             dist/browser-poc/SHA256.txt
             dist/browser-poc/runner-results.txt
             dist/browser-poc/editor-online.png
-            dist/browser-poc/START-RU.txt
           if-no-files-found: error

@@ -4,7 +4,8 @@ $Msi = (Get-Item -LiteralPath $Msi).FullName
 $result = Join-Path (Split-Path $Msi) 'runner-results.txt'
 $dir = Join-Path $env:LOCALAPPDATA 'Programs/PhotoCraft-WebView2-PoC'
 function Installer([string]$option) {
-    $p=Start-Process msiexec.exe -ArgumentList "$option `"$Msi`" /qn /norestart" -Wait -PassThru
+    $p=Start-Process msiexec.exe -ArgumentList "$option `"$Msi`" /qn /norestart" -PassThru
+    if (!$p.WaitForExit(120000)) { $p.Kill(); throw "msiexec $option timed out" }
     if ($p.ExitCode -notin 0,3010) { throw "msiexec $option exit $($p.ExitCode)" }
 }
 "Windows $([Environment]::OSVersion.Version); commit $env:GITHUB_SHA" | Set-Content $result

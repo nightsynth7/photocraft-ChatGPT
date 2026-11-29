@@ -42,7 +42,7 @@ native("SetProcessDpiAwarenessContext", wintypes.BOOL, ctypes.c_void_p)(-4)
 def record(line):
     with evidence.open("a", encoding="utf-8") as out:
         print(line, file=out)
-    print(line, flush=True)
+    print(f"::notice title=Installed editor::{line}" if os.environ.get("GITHUB_ACTIONS") == "true" else line, flush=True)
 
 
 def until(probe, description, seconds=30):
@@ -113,8 +113,12 @@ def capture_editor(root):
 
 
 def sample(phase, controller='A'):
-    output = subprocess.check_output(["pwsh", "-NoProfile", "-File", str(installed / "measure.ps1"),
-                                      "-Phase", phase, "-Seconds", "5"], text=True)
+    try:
+        output = subprocess.check_output(["pwsh", "-NoProfile", "-File", str(installed / "measure.ps1"),
+                                          "-Phase", phase, "-Seconds", "5"], text=True, timeout=45)
+    except (subprocess.TimeoutExpired, subprocess.CalledProcessError) as error:
+        record(f"{phase} counters unavailable ({type(error).__name__})")
+        return
     record(json.dumps(dict(json.loads(output), Controller=controller), ensure_ascii=True))
 
 
@@ -149,11 +153,13 @@ def session(mode, picture):
     proc = subprocess.Popen([str(installed / "PhotoCraft-WebView2.exe"), "--control", str(port), str(picture)], env=env)
     root = None
     try:
+        record(f"Starting installed editor for {mode}")
         root = until(lambda: window_for(proc), "editor window", 75)
         sock = until(lambda: connect(port), "PhotoCraft control listener")
         with sock, sock.makefile("rwb") as f:
             sock.settimeout(70)
             request(f, "auth", token=token)
+            record(f"Editor ready for {mode} window checks")
 
             def command(name, **params):
                 request(f, "ui.menu.invoke", id="window.panel." + name, params=params)
