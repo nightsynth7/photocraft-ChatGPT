@@ -86,6 +86,32 @@ def panel_bounds(root):
     return (left, top, width, height) if min(width, height) > 0 else None
 
 
+def capture_editor(root):
+    # Only an anonymous, disposable CI desktop is photographed. Crop to the editor client.
+    if os.environ.get("GITHUB_ACTIONS") != "true":
+        return
+    bounds, origin = wintypes.RECT(), wintypes.POINT()
+    if not (client(root, ctypes.byref(bounds)) and to_screen(root, ctypes.byref(origin))):
+        return
+    output = evidence.with_name("editor-online.png")
+    env = dict(os.environ, POC_SCREENSHOT=str(output))
+    script = f"""
+      $ErrorActionPreference = 'Stop'
+      Add-Type -AssemblyName System.Drawing
+      $bmp = [Drawing.Bitmap]::new({bounds.right}, {bounds.bottom})
+      $g = [Drawing.Graphics]::FromImage($bmp)
+      try {{
+        $g.CopyFromScreen({origin.x}, {origin.y}, 0, 0, $bmp.Size)
+        $bmp.Save($env:POC_SCREENSHOT, [Drawing.Imaging.ImageFormat]::Png)
+      }} finally {{ $g.Dispose(); $bmp.Dispose() }}
+    """
+    result = subprocess.run(["pwsh", "-NoProfile", "-Command", script], env=env, capture_output=True)
+    if result.returncode == 0 and output.is_file():
+        record(f"Anonymous editor screenshot {bounds.right}x{bounds.bottom}")
+    else:
+        record("The runner could not capture the desktop")
+
+
 def sample(phase, controller='A'):
     output = subprocess.check_output(["pwsh", "-NoProfile", "-File", str(installed / "measure.ps1"),
                                       "-Phase", phase, "-Seconds", "5"], text=True)
@@ -189,6 +215,7 @@ def session(mode, picture):
                 if trace.exists():
                     record("Initial official navigation " + trace.read_text(encoding="utf-8-sig"))
                 sample("loaded")
+                capture_editor(root)
             panel = child(root, None, None, "PhotoCraft WebView2 Dock")
         close(root, 0x0010, 0, 0)
         if proc.wait(timeout=25) != 0:
