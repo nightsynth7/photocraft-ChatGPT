@@ -52,6 +52,8 @@ namespace PhotoCraft.BrowserExperiment
             Button("Clear profile…", ClearProfile);
         }
 
+        internal Task<bool> StartInitial() => Start(runnerMode == "composition-blank");
+
         private CoreWebView2 Current => tabs.LastOrDefault()?.CoreWebView2;
         private void Button(string label, Action action)
         {
@@ -98,8 +100,9 @@ namespace PhotoCraft.BrowserExperiment
                 state.Text = $"{(composition ? "Composition" : "Child HWND")} · ready {startupMs} ms";
                 if (!smoke)
                 {
-                    var initialUrl = runnerMode == "blank" ? "about:blank" : Program.Home;
-                    if (runnerMode == "blank" || runnerMode == "online")
+                    bool localTest = runnerMode == "blank" || runnerMode == "composition-blank";
+                    var initialUrl = localTest ? "about:blank" : Program.Home;
+                    if (localTest || runnerMode == "online")
                     {
                         var navigationClock = Stopwatch.StartNew();
                         ulong? navigationId = null;
@@ -117,7 +120,7 @@ namespace PhotoCraft.BrowserExperiment
                             if (e.NavigationId != navigationId) return;
                             core.NavigationCompleted -= completed;
                             // The CI trace contains only the initial navigation's native counters.
-                            var line = $"runtime={environment.BrowserVersionString} startup_ms={startupMs} " +
+                            var line = $"mode={(composition ? "B" : "A")} runtime={environment.BrowserVersionString} startup_ms={startupMs} " +
                                 $"navigation_ms={navigationClock.ElapsedMilliseconds} http={e.HttpStatusCode} " +
                                 $"success={e.IsSuccess} error={e.WebErrorStatus}";
                             try { File.WriteAllText(Path.Combine(Path.GetTempPath(), "photocraft-poc-" + runnerMode + ".txt"), line); }

@@ -63,7 +63,7 @@ namespace PhotoCraft.BrowserExperiment
                         panel.MarkSmoke("controllers disposed");
                         app.Shutdown(ok ? 0 : 5);
                     }
-                    else await panel.Start(false);
+                    else await panel.StartInitial();
                 });
                 if (!smoke) _ = PumpGeometry(source, app, panel);
                 return app.Run();

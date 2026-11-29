@@ -86,10 +86,10 @@ def panel_bounds(root):
     return (left, top, width, height) if min(width, height) > 0 else None
 
 
-def sample(phase):
+def sample(phase, controller='A'):
     output = subprocess.check_output(["pwsh", "-NoProfile", "-File", str(installed / "measure.ps1"),
                                       "-Phase", phase, "-Seconds", "5"], text=True)
-    record(json.dumps(json.loads(output), ensure_ascii=True))
+    record(json.dumps(dict(json.loads(output), Controller=controller), ensure_ascii=True))
 
 
 def connect(port):
@@ -163,6 +163,21 @@ def session(mode, picture):
                 until(lambda: not panel_bounds(root), "inactive tab hidden")
                 command("activate", panel=browser)
                 record(f"Redocked beside Layers {active()}")
+            elif mode == "composition-blank":
+                initial = active()
+                until(lambda: trace.exists() and trace.stat().st_size, "composition navigation", 60)
+                status = trace.read_text(encoding="utf-8-sig")
+                record(f"Composition inside installed editor {initial}: {status}")
+                if "mode=B" not in status or "success=True" not in status:
+                    raise RuntimeError("Installed composition controller failed to navigate")
+                sample("blank", "B")
+                command("float", panel=browser, x=60, y=75, width=420, height=310)
+                until(lambda: (r := panel_bounds(root)) and r[2:] != initial[2:], "resized composition surface")
+                command("close", panel=browser)
+                until(lambda: not panel_bounds(root), "hidden composition HWND")
+                sample("hidden", "B")
+                command("activate", panel=browser)
+                record(f"Restored composition surface {active()}")
             else:
                 # This is ordinary startup navigation. Never touch the page or its login UI.
                 record(f"Restored selected panel after restarting editor {active()}")
@@ -194,5 +209,5 @@ with tempfile.TemporaryDirectory() as temp:
     picture = Path(temp) / "dock-runner.png"
     picture.write_bytes(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", 2, 2, 8, 2, 0, 0, 0))
                         + chunk(b"IDAT", zlib.compress(bytes(14))) + chunk(b"IEND", b""))
-    for mode in ("blank", "online"):
+    for mode in ("blank", "online", "composition-blank"):
         session(mode, picture)
