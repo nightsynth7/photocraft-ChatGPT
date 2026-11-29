@@ -1,5 +1,6 @@
 param([Parameter(Mandatory)][string]$Msi)
 $ErrorActionPreference='Stop'
+$Msi = (Get-Item -LiteralPath $Msi).FullName
 $result = Join-Path (Split-Path $Msi) 'runner-results.txt'
 $dir = Join-Path $env:LOCALAPPDATA 'Programs/PhotoCraft-WebView2-PoC'
 function Installer([string]$option) {
