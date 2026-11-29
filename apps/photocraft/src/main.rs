@@ -33,9 +33,9 @@ mod app_dirs;
 mod app_icon;
 #[cfg(target_os = "macos")]
 mod apple_events;
-#[cfg(test)]
 #[cfg(all(windows, feature = "webview2-poc"))]
 mod browser_poc;
+#[cfg(test)]
 mod build_channel;
 mod build_flavor;
 mod caps_lock;

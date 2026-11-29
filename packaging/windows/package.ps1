@@ -88,6 +88,7 @@ if (-not $SkipBuild) {
 
 $Bin = Join-Path $TargetDir "$Target\release"
 if ($WebView2Poc) {
+  if ($BuildOnly) { return }
   & (Join-Path $Root 'experiments/webview2/package.ps1') -Editor (Join-Path $Bin 'photocraft.exe') -Dist $Dist -Version $MsiVersion
   return
 }

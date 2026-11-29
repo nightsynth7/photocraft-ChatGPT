@@ -10,6 +10,25 @@ concurrency:
   group: webview2-poc-${{ github.ref }}
   cancel-in-progress: false
 jobs:
+  controllers:
+    if: github.ref == 'refs/heads/poc/webview2-chatgpt'
+    runs-on: windows-2022
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Compile and exercise WebView2 before packaging
+        shell: pwsh
+        run: |
+          $out = "$env:RUNNER_TEMP/controller-test"
+          dotnet build experiments/webview2/host/BrowserHost.csproj -c Release -o $out
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          foreach ($mode in 'A', 'B', 'downloads') {
+            $p = Start-Process "$out/BrowserHost.exe" -ArgumentList "--smoke $mode" -PassThru
+            if (!$p.WaitForExit(65000)) { $p.Kill(); throw "WebView2 $mode timeout" }
+            if ($p.ExitCode) { throw "WebView2 $mode exit $($p.ExitCode)" }
+          }
   build:
     if: github.ref == 'refs/heads/poc/webview2-chatgpt'
     runs-on: windows-2022
@@ -21,6 +40,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
+          fetch-depth: 0
       - uses: storytold/craft-common-actions/actions/checkout-craft-i18n@main
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -37,10 +57,35 @@ jobs:
           dotnet tool install --tool-path "$env:RUNNER_TEMP\wix" wix --version 5.0.2
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           "$env:RUNNER_TEMP\wix" >> $env:GITHUB_PATH
+      - name: Identify native editor sources
+        id: editor
+        shell: pwsh
+        run: |
+          $revision = git log -1 --format=%H -- . ':(exclude)experiments/webview2/**' ':(exclude).github/workflows/webview2-poc.yml' ':(exclude)docs/WEBVIEW2-POC-REPORT.md'
+          if (!$revision) { throw 'Native editor source revision unavailable' }
+          "key=photocraft-poc-msvc-x64-v1-$revision" >> $env:GITHUB_OUTPUT
+          "PHOTOCRAFT_BUILD_SHA=$revision" >> $env:GITHUB_ENV
+      - uses: actions/cache/restore@v4
+        id: native
+        with:
+          path: target/x86_64-pc-windows-msvc/release/photocraft.exe
+          key: ${{ steps.editor.outputs.key }}
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0
+        if: steps.native.outputs.cache-hit != 'true'
+        with:
+          cache-on-failure: true
+      - name: Compile experimental PhotoCraft editor
+        if: steps.native.outputs.cache-hit != 'true'
+        shell: pwsh
+        run: ./packaging/windows/package.ps1 -Arch x64 -WebView2Poc -BuildOnly
+      - uses: actions/cache/save@v4
+        if: steps.native.outputs.cache-hit != 'true'
+        with:
+          path: target/x86_64-pc-windows-msvc/release/photocraft.exe
+          key: ${{ steps.editor.outputs.key }}
       - name: Build isolated installer using PhotoCraft Windows packaging
         shell: pwsh
-        run: ./packaging/windows/package.ps1 -Arch x64 -WebView2Poc
+        run: ./packaging/windows/package.ps1 -Arch x64 -WebView2Poc -SkipBuild
       - name: Check installed controllers, editor Dock and uninstall
         shell: pwsh
         run: ./experiments/webview2/check-installed.ps1 -Msi "$env:DIST\PhotoCraft-WebView2-PoC-x64.msi"
