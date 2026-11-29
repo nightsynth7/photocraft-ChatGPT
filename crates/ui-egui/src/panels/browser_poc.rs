@@ -72,7 +72,7 @@ pub(crate) fn body(app: &mut PhotocraftApp, ui: &mut Ui) {
     }
     ui.horizontal_wrapped(|ui| {
         for (caption, icon, explanation, command, enabled) in [
-            ("Слой", "photo", "Копировать пиксели активного слоя", "layer", app.session.active().is_some()),
+            ("Слой", "image", "Копировать пиксели активного слоя", "layer", app.session.active().is_some()),
             (
                 "Выделение",
                 "selection",
@@ -81,7 +81,7 @@ pub(crate) fn body(app: &mut PhotocraftApp, ui: &mut Ui) {
                 app.session.active().is_some_and(|d| d.doc.selection.is_some()),
             ),
             ("Всё", "layers", "Копировать весь видимый холст", "canvas", app.session.active().is_some()),
-            ("Ctrl+V", "clipboard_paste", "Вставить системный буфер в поле ввода ChatGPT", "paste", true),
+            ("Ctrl+V", "copy", "Вставить системный буфер в поле ввода ChatGPT", "paste", true),
             ("Обновить", "refresh", "Перезагрузить текущую страницу", "reload", true),
         ] {
             if Button::new(caption).icon(IconId::new(icon)).tooltip(explanation).enabled(enabled).show(ui).clicked() {
