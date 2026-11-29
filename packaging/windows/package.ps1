@@ -29,7 +29,7 @@ param(
   [switch] $BuildOnly
 )
 $ErrorActionPreference = 'Stop'
-if ($BuildOnly -and -not $Nightly) { throw '-BuildOnly is only for secret-free nightly compilation' }
+if ($BuildOnly -and -not ($Nightly -or $WebView2Poc)) { throw '-BuildOnly requires -Nightly or -WebView2Poc' }
 $Root = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 
 function Invoke-Native([string] $What, [scriptblock] $Block) {
