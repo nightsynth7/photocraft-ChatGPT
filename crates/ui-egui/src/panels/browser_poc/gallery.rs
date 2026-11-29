@@ -321,13 +321,10 @@ impl Gallery {
                     }
                     if self.chosen.contains(&path) {
                         painter.rect_stroke(rect, 3, ui.visuals().selection.stroke, egui::StrokeKind::Inside);
-                        painter.text(
-                            rect.right_top() + egui::vec2(-7.0, 4.0),
-                            egui::Align2::RIGHT_TOP,
-                            "✓",
-                            egui::FontId::proportional(16.0),
-                            ui.visuals().selection.stroke.color,
-                        );
+                        let tick = rect.right_top() + egui::vec2(-20.0, 10.0);
+                        let stroke = egui::Stroke::new(2.0, ui.visuals().selection.stroke.color);
+                        painter.line_segment([tick, tick + egui::vec2(4.0, 4.0)], stroke);
+                        painter.line_segment([tick + egui::vec2(4.0, 4.0), tick + egui::vec2(12.0, -4.0)], stroke);
                     }
                     if response.clicked() {
                         if ui.input(|i| i.modifiers.command || i.modifiers.shift) {

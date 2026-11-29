@@ -1,5 +1,8 @@
 //! The placeholder is a normal dock widget, including on a cached/replayed dock pass.
 use crate::PhotocraftApp;
+use craft::behavior::IconId;
+use craft::ui::buttons::{Button, IconButton};
+use craft::ui::contract::{Props as _, Show as _};
 use egui::{Context, Id, Rect, Sense, Ui, ViewportId};
 
 fn widget() -> Id {
@@ -68,14 +71,20 @@ pub(crate) fn body(app: &mut PhotocraftApp, ui: &mut Ui) {
         return;
     }
     ui.horizontal_wrapped(|ui| {
-        for (caption, explanation, command, enabled) in [
-            ("▧ Слой", "Копировать пиксели активного слоя", "layer", app.session.active().is_some()),
-            ("▣ Выделение", "Копировать видимую композицию внутри выделения", "selection", app.session.active().is_some_and(|d| d.doc.selection.is_some())),
-            ("▱ Всё", "Копировать весь видимый холст", "canvas", app.session.active().is_some()),
-            ("▤ Ctrl+V", "Вставить системный буфер в поле ввода ChatGPT", "paste", true),
-            ("⟳ Обновить", "Перезагрузить текущую страницу", "reload", true),
+        for (caption, icon, explanation, command, enabled) in [
+            ("Слой", "photo", "Копировать пиксели активного слоя", "layer", app.session.active().is_some()),
+            (
+                "Выделение",
+                "selection",
+                "Копировать видимую композицию внутри выделения",
+                "selection",
+                app.session.active().is_some_and(|d| d.doc.selection.is_some()),
+            ),
+            ("Всё", "layers", "Копировать весь видимый холст", "canvas", app.session.active().is_some()),
+            ("Ctrl+V", "clipboard_paste", "Вставить системный буфер в поле ввода ChatGPT", "paste", true),
+            ("Обновить", "refresh", "Перезагрузить текущую страницу", "reload", true),
         ] {
-            if ui.add_enabled(enabled, egui::Button::new(caption).min_size(egui::vec2(39.0, 27.0))).on_hover_text(explanation).clicked() {
+            if Button::new(caption).icon(IconId::new(icon)).tooltip(explanation).enabled(enabled).show(ui).clicked() {
                 let result = match command {
                     "paste" | "reload" => action(app, command),
                     _ => copy(app, command),
@@ -83,7 +92,8 @@ pub(crate) fn body(app: &mut PhotocraftApp, ui: &mut Ui) {
                 status(app, result);
             }
         }
-        ui.menu_button("⚙", |ui| {
+        let settings = IconButton::new(IconId::new("settings")).label("Настройки ChatGPT").tooltip("Настройки ChatGPT").show(ui);
+        egui::Popup::menu(&settings).show(|ui| {
             for (label, command) in [
                 ("Открыть ChatGPT", "home"),
                 ("Назад", "back"),
@@ -105,9 +115,7 @@ pub(crate) fn body(app: &mut PhotocraftApp, ui: &mut Ui) {
                 status(app, result);
                 ui.close();
             }
-        })
-        .response
-        .on_hover_text("Настройки ChatGPT");
+        });
     });
     let available = ui.available_height();
     let collapsed = app.browser_gallery.collapsed || available < 208.0;
@@ -126,15 +134,25 @@ pub(crate) fn body(app: &mut PhotocraftApp, ui: &mut Ui) {
     ui.horizontal(|ui| {
         ui.strong(format!("Галерея ({})", app.browser_gallery.items_count()));
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            let arrow = if app.browser_gallery.collapsed { "⌃" } else { "⌄" };
-            if ui.button(arrow).on_hover_text("Свернуть или раскрыть галерею").clicked() {
+            let arrow = if app.browser_gallery.collapsed { "chevron_up" } else { "chevron_down" };
+            if IconButton::new(IconId::new(arrow)).label("Свернуть или раскрыть галерею").show(ui).clicked() {
                 app.browser_gallery.collapsed = !app.browser_gallery.collapsed;
             }
-            if ui.add_enabled(app.browser_gallery.selected_count() > 0, egui::Button::new("♲")).on_hover_text("Удалить выбранные PNG").clicked()
+            if IconButton::new(IconId::new("trash"))
+                .label("Удалить выбранные PNG")
+                .tooltip("Удалить выбранные PNG")
+                .enabled(app.browser_gallery.selected_count() > 0)
+                .show(ui)
+                .clicked()
             {
                 app.browser_gallery.confirm_delete();
             }
-            if ui.add_enabled(app.browser_gallery.folder().is_some(), egui::Button::new("▱")).on_hover_text("Открыть папку галереи").clicked()
+            if IconButton::new(IconId::new("folder"))
+                .label("Открыть папку галереи")
+                .tooltip("Открыть папку галереи")
+                .enabled(app.browser_gallery.folder().is_some())
+                .show(ui)
+                .clicked()
                 && let (Some(folder), Some(open)) = (app.browser_gallery.folder(), app.services.browser_open_folder.as_mut())
             {
                 let result = std::fs::create_dir_all(folder).map_err(|e| e.to_string()).and_then(|()| open(folder));
