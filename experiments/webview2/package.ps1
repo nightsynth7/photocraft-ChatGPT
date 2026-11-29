@@ -11,7 +11,9 @@ foreach ($name in 'BrowserHost.exe','Microsoft.Web.WebView2.Core.dll','Microsoft
 }
 # The SDK's .NET Framework loader probes its module directory.
 $nuget = (dotnet nuget locals global-packages --list) -replace '^global-packages:\s*',''
-$sdk = Join-Path $nuget.Trim() 'microsoft.web.webview2/1.0.3537.50'
+$project = [xml](Get-Content "$PSScriptRoot/host/BrowserHost.csproj" -Raw)
+$versionSdk = ($project.Project.ItemGroup.PackageReference | Where-Object Include -eq 'Microsoft.Web.WebView2').Version
+$sdk = Join-Path $nuget.Trim() "microsoft.web.webview2/$versionSdk"
 Copy-Item "$sdk/build/native/x64/WebView2Loader.dll" $stage
 Copy-Item "$sdk/LICENSE.txt" "$stage/WebView2-LICENSE.txt"
 Copy-Item $Editor "$stage/PhotoCraft-WebView2.exe"

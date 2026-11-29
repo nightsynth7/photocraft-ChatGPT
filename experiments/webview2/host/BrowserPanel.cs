@@ -66,6 +66,7 @@ namespace PhotoCraft.BrowserExperiment
         private void ShowError(Exception error)
         {
             // Limit diagnostics to HRESULT; URLs and auth parameters can appear in exception messages.
+            MarkSmoke($"controller error {error.GetType().Name} 0x{error.HResult:X8}");
             state.Text = $"Browser failed (0x{error.HResult:X8}). Select a mode to retry.";
         }
 
@@ -86,7 +87,9 @@ namespace PhotoCraft.BrowserExperiment
                         throw new WebView2RuntimeNotFoundException();
                     environment = await CoreWebView2Environment.CreateAsync(null, profile);
                 }
+                MarkSmoke("runtime " + environment.BrowserVersionString + ", creating " + (composition ? "composition" : "child") + " controller");
                 var view = await AddTab();
+                MarkSmoke("controller ready");
                 var core = view.CoreWebView2;
                 startupMs = clock.ElapsedMilliseconds;
                 state.Text = $"{(composition ? "Composition" : "Child HWND")} · ready {startupMs} ms";
@@ -125,6 +128,7 @@ namespace PhotoCraft.BrowserExperiment
             }
             catch (WebView2RuntimeNotFoundException)
             {
+                MarkSmoke("runtime missing");
                 state.Text = "Microsoft Edge WebView2 Runtime is required.";
                 if (!missingLink)
                 {
@@ -136,6 +140,10 @@ namespace PhotoCraft.BrowserExperiment
             }
             catch (Exception ex) { if (!disposed) ShowError(ex); return false; }
             finally { busy = false; }
+        }
+        internal void MarkSmoke(string step)
+        {
+            if (smoke) File.AppendAllText(Path.Combine(Path.GetTempPath(), "photocraft-controller-test.txt"), step + Environment.NewLine);
         }
         private bool missingLink;
 

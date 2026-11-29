@@ -58,16 +58,19 @@ namespace PhotoCraft.BrowserExperiment
                     if (smoke)
                     {
                         bool ok = args[1] == "downloads" ? await panel.SmokeDownloads() : await panel.Smoke(args[1]);
+                        panel.MarkSmoke(ok ? "checks passed" : "checks failed");
+                        panel.Dispose();
+                        panel.MarkSmoke("controllers disposed");
                         app.Shutdown(ok ? 0 : 5);
                     }
                     else await panel.Start(false);
                 });
-                if (!smoke) _ = PumpGeometry(source, app);
+                if (!smoke) _ = PumpGeometry(source, app, panel);
                 return app.Run();
             }
         }
 
-        private static async Task PumpGeometry(HwndSource source, Application app)
+        private static async Task PumpGeometry(HwndSource source, Application app, BrowserPanel panel)
         {
             // Read away from WPF's dispatcher, including the first read on a synchronous pipe.
             await Task.Run(async () =>
@@ -95,7 +98,11 @@ namespace PhotoCraft.BrowserExperiment
                     }
                 }
                 catch (IOException) { /* The editor closed its pipe. */ }
-                finally { if (!app.Dispatcher.HasShutdownStarted) app.Dispatcher.BeginInvoke(new Action(() => app.Shutdown())); }
+                finally
+                {
+                    if (!app.Dispatcher.HasShutdownStarted)
+                        await app.Dispatcher.InvokeAsync(() => { panel.Dispose(); app.Shutdown(); });
+                }
             });
         }
     }

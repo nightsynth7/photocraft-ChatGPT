@@ -6,13 +6,14 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
-concurrency:
-  group: webview2-poc-${{ github.ref }}
-  cancel-in-progress: false
 jobs:
   controllers:
     if: github.ref == 'refs/heads/poc/webview2-chatgpt'
-    runs-on: windows-2022
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2022, windows-2025]
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -24,12 +25,11 @@ jobs:
           $out = "$env:RUNNER_TEMP/controller-test"
           dotnet build experiments/webview2/host/BrowserHost.csproj -c Release -o $out
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          foreach ($mode in 'A', 'B', 'downloads') {
-            $p = Start-Process "$out/BrowserHost.exe" -ArgumentList "--smoke $mode" -PassThru
-            if (!$p.WaitForExit(65000)) { $p.Kill(); throw "WebView2 $mode timeout" }
-            if ($p.ExitCode) { throw "WebView2 $mode exit $($p.ExitCode)" }
-          }
+          ./experiments/webview2/check-controllers.ps1 -HostPath "$out/BrowserHost.exe" -Result "$out/checks.txt"
   build:
+    concurrency:
+      group: webview2-native-${{ github.ref }}
+      cancel-in-progress: false
     if: github.ref == 'refs/heads/poc/webview2-chatgpt'
     runs-on: windows-2022
     timeout-minutes: 180
