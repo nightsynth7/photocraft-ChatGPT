@@ -26,6 +26,27 @@ jobs:
           dotnet build experiments/webview2/host/BrowserHost.csproj -c Release -o $out
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           ./experiments/webview2/check-controllers.ps1 -HostPath "$out/BrowserHost.exe" -Result "$out/checks.txt"
+      - name: Check WiX authoring with a disposable payload
+        if: matrix.os == 'windows-2022'
+        shell: pwsh
+        run: |
+          dotnet tool install --tool-path "$env:RUNNER_TEMP/tools" wix --version 5.0.2
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $env:PATH = "$env:RUNNER_TEMP/tools;$env:PATH"
+          $testDist = "$env:RUNNER_TEMP/authoring-test"
+          # This throwaway file exercises WiX, directory layout, install and uninstall.
+          # The build job independently packages the compiled PhotoCraft editor.
+          ./experiments/webview2/package.ps1 -Editor "$env:RUNNER_TEMP/controller-test/BrowserHost.exe" -Dist $testDist -Version '0.0.1'
+          $msi = "$testDist/PhotoCraft-WebView2-PoC-x64.msi"
+          $install = Start-Process msiexec.exe -ArgumentList "/i `"$msi`" /qn /norestart" -Wait -PassThru
+          if ($install.ExitCode -notin 0,3010) { throw "Fixture install failed: $($install.ExitCode)" }
+          try {
+            $hostExe = "$env:LOCALAPPDATA/Programs/PhotoCraft-WebView2-PoC/BrowserHost.exe"
+            ./experiments/webview2/check-controllers.ps1 -HostPath $hostExe -Result "$testDist/checks.txt"
+          } finally {
+            $remove = Start-Process msiexec.exe -ArgumentList "/x `"$msi`" /qn /norestart" -Wait -PassThru
+            if ($remove.ExitCode -notin 0,3010) { throw "Fixture uninstall failed: $($remove.ExitCode)" }
+          }
   build:
     concurrency:
       group: webview2-native-${{ github.ref }}

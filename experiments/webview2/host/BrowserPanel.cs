@@ -83,6 +83,9 @@ namespace PhotoCraft.BrowserExperiment
                 state.Text = "Starting WebView2…";
                 if (environment == null)
                 {
+                    string programDir = AppDomain.CurrentDomain.BaseDirectory;
+                    if (File.Exists(Path.Combine(programDir, "WebView2Loader.dll")))
+                        CoreWebView2Environment.SetLoaderDllFolderPath(programDir);
                     if (string.IsNullOrEmpty(CoreWebView2Environment.GetAvailableBrowserVersionString()))
                         throw new WebView2RuntimeNotFoundException();
                     environment = await CoreWebView2Environment.CreateAsync(null, profile);

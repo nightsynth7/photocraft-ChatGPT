@@ -9,7 +9,9 @@ if ($LASTEXITCODE) { throw 'Browser host build failed' }
 foreach ($name in 'BrowserHost.exe','Microsoft.Web.WebView2.Core.dll','Microsoft.Web.WebView2.Wpf.dll') {
   Copy-Item -LiteralPath (Join-Path $hostOut $name) -Destination $stage
 }
-# The SDK's .NET Framework loader probes its module directory.
+$hostConfig = Join-Path $hostOut 'BrowserHost.exe.config'
+if (Test-Path -LiteralPath $hostConfig) { Copy-Item -LiteralPath $hostConfig -Destination $stage }
+# Ship the matching x64 native loader beside the managed assemblies.
 $nuget = (dotnet nuget locals global-packages --list) -replace '^global-packages:\s*',''
 $project = [xml](Get-Content "$PSScriptRoot/host/BrowserHost.csproj" -Raw)
 $versionSdk = ($project.Project.ItemGroup.PackageReference | Where-Object Include -eq 'Microsoft.Web.WebView2').Version
