@@ -788,7 +788,7 @@ pub static CATALOG: &[(&[&str], &str, Option<&str>, &str)] = &[
     (&["Window"], "Gradients", None, "window.panel.gradients"),
     (&["Window"], "Histogram", None, "window.panel.histogram"),
     #[cfg(feature = "webview2-poc")]
-    (&["Window"], "ChatGPT Browser", None, "window.panel.chatgptBrowser"),
+    (&["Window"], "ChatGPT", None, "window.panel.chatgptBrowser"),
     (&["Window"], "History", None, "window.panel.history"),
     (&["Window"], "Info", Some("F8"), "window.panel.info"),
     (&["Window"], "Layer Comps", None, "window.panel.layerComps"),

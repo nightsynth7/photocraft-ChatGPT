@@ -65,7 +65,11 @@ namespace PhotoCraft.BrowserExperiment
                     }
                     else await panel.StartInitial();
                 });
-                if (!smoke) _ = PumpGeometry(source, app, panel);
+                if (!smoke)
+                {
+                    panel.ObserveClipboard(parent, source.Handle);
+                    _ = PumpGeometry(source, app, panel);
+                }
                 return app.Run();
             }
         }
@@ -86,13 +90,15 @@ namespace PhotoCraft.BrowserExperiment
                             await app.Dispatcher.InvokeAsync(() =>
                             {
                                 if (source.IsDisposed) return;
-                                if (command == "hide") { ShowWindow(source.Handle, 0); return; }
+                                if (command == "hide") { panel.SetVisible(false); ShowWindow(source.Handle, 0); return; }
+                                if (panel.RunAction(command)) return;
                                 var parts = command.Split(' ');
                                 if (parts.Length != 4 || !int.TryParse(parts[0], out int x) ||
                                     !int.TryParse(parts[1], out int y) || !int.TryParse(parts[2], out int w) ||
                                     !int.TryParse(parts[3], out int h) || w <= 0 || h <= 0) return;
                                 // Physical parent-client pixels, without focus or activation changes.
                                 SetWindowPos(source.Handle, IntPtr.Zero, x, y, w, h, 0x0050);
+                                panel.SetVisible(true);
                             });
                         }
                     }

@@ -675,6 +675,8 @@ pub struct PhotocraftApp {
     /// Preferences, autosave and snapping runtime state (see `prefs_ui`, `snap_ui`).
     pub(crate) prefs_rt: prefs_ui::Runtime,
     pub(crate) updates_rt: updates_ui::Runtime,
+    #[cfg(feature = "webview2-poc")]
+    pub(crate) browser_gallery: panels::browser_poc::Gallery,
     /// Close, Revert or Exit parked behind the unsaved-changes prompt (see `discard_ui`).
     pub(crate) discard: Option<discard_ui::Prompt>,
     /// A save parked behind a format's options prompt (TIFF, Targa, JPEG, DDS), run when the

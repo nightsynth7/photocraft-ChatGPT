@@ -518,6 +518,16 @@ pub struct Services {
     /// Positions the experimental browser child in root client pixels. None hides its HWND.
     #[cfg(feature = "webview2-poc")]
     pub browser_poc: Option<Box<dyn FnMut(Option<[i32; 4]>) -> Result<(), String>>>,
+    #[cfg(feature = "webview2-poc")]
+    pub browser_action: Option<Box<dyn FnMut(&str) -> Result<(), String>>>,
+    #[cfg(feature = "webview2-poc")]
+    pub browser_editor_focus: Option<Box<dyn FnMut() -> bool>>,
+    #[cfg(feature = "webview2-poc")]
+    pub browser_image: Option<Box<dyn FnMut() -> Result<Option<(u64, u32, u32, Vec<u8>)>, String>>>,
+    #[cfg(feature = "webview2-poc")]
+    pub browser_storage: Option<std::path::PathBuf>,
+    #[cfg(feature = "webview2-poc")]
+    pub browser_open_folder: Option<Box<dyn FnMut(&std::path::Path) -> Result<(), String>>>,
     /// Explicit interactive SVG smart-object editing; unavailable in browser and automation.
     pub open_external_svg: Option<OpenExternalSvgFn>,
     /// A capture source for the screen picker; `None` uses the platform capture (`ScreenPick::tick`).

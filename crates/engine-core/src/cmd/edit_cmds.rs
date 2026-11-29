@@ -267,6 +267,60 @@ fn merged_surface(doc: &Document) -> Surface {
     photocraft_compose::flatten_to_surface(doc, PixelFormat::new(fmt.mode, fmt.sample, true), None)
 }
 
+/// Pixel-only clipboard exports for the experimental browser panel.
+pub fn browser_pixels(s: &Session, source: &str) -> Result<Clip> {
+    let d = s.active().ok_or(EngineError::NoDocument)?;
+    let canvas = d.doc.bounds();
+    match source {
+        "layer" => {
+            let id = d.active_layer.ok_or_else(|| EngineError::Other("There is no active layer".into()))?;
+            if let Some(surface) = d.doc.layer(id).and_then(Layer::surface) {
+                return lift(surface, None, canvas);
+            }
+            let mut isolated = whole_layer(d, id).ok_or_else(|| EngineError::Other("The active layer has no pixels".into()))?;
+            if let Some(root) = isolated.layers.iter_mut().find(|layer| layer.id == id) {
+                root.visible = true;
+            }
+            lift(&merged_surface(&isolated), None, canvas)
+        }
+        "selection" => {
+            let mask = d.doc.selection.as_ref().ok_or_else(|| EngineError::Other("Select part of the canvas first".into()))?;
+            let mut clip = lift(&merged_surface(&d.doc), Some(mask), canvas)?;
+            clip.bounds = mask.content_bounds().intersect(&canvas);
+            Ok(clip)
+        }
+        "canvas" => {
+            let mut clip = lift(&merged_surface(&d.doc), None, canvas)?;
+            clip.bounds = canvas;
+            Ok(clip)
+        }
+        _ => Err(EngineError::Other("Unknown browser pixel source".into())),
+    }
+}
+
+/// Paste owned raster images into the active document in one history step.
+pub fn paste_browser_images(s: &mut Session, images: impl Iterator<Item = std::result::Result<(String, Surface, Rect), String>>) -> Result<()> {
+    s.edit("Add ChatGPT images", |doc, active| {
+        let fmt = doc.pixel_format();
+        let target = PixelFormat::new(fmt.mode, fmt.sample, true);
+        for image in images {
+            let (name, surface, bounds) = image.map_err(EngineError::Other)?;
+            let clip = Clip { surface, bounds, components: None, layers: None, resolution: None, source: None, svg: None, board: None };
+            let placement = board_shift(&clip, doc, *active, &Value::Null, true);
+            let (dx, dy) = placement.map(|(x, y, _)| (x, y)).unwrap_or_else(|| paste_offset(&clip, doc.id, doc.bounds(), &Value::Null, false));
+            let pixels = shifted(&clip.surface, dx, dy);
+            let mut layer = Layer::raster(name, target);
+            *crate::pixels_mut(&mut layer)? = if pixels.format() == target { pixels } else { pixels.convert(target) };
+            let id = crate::layer_place::insert_new(doc, *active, layer, crate::layer_place::Place::AutoEditable);
+            if let Some((_, _, board)) = placement {
+                join_board(doc, id, board, false);
+            }
+            *active = Some(id);
+        }
+        Ok(())
+    })
+}
+
 fn copy(s: &mut Session, merged: bool) -> Result<Value> {
     let d = s.active().ok_or(EngineError::NoDocument)?;
     let canvas = d.doc.bounds();

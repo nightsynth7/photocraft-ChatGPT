@@ -6,13 +6,160 @@ fn widget() -> Id {
     Id::unique("photocraft-webview2-client")
 }
 
+mod gallery;
+pub(crate) use gallery::Gallery;
+
+fn status(app: &mut PhotocraftApp, result: Result<(), String>) {
+    if let Err(message) = result {
+        app.ui.status_error = true;
+        app.ui.status = message;
+    }
+}
+
+fn action(app: &mut PhotocraftApp, command: &str) -> Result<(), String> {
+    app.services.browser_action.as_mut().ok_or("ChatGPT is unavailable")?(command)
+}
+
+fn copy(app: &mut PhotocraftApp, source: &str) -> Result<(), String> {
+    let clip = photocraft_engine::edit_cmds::browser_pixels(&app.session, source).map_err(|e| e.to_string())?;
+    let b = clip.bounds;
+    if b.is_empty() {
+        return Err("У выбранного источника нет пикселей".into());
+    }
+    let mut pixels = vec![[0; 4]; b.size().area() as usize];
+    clip.surface.read_rgba8_into(b, &mut pixels);
+    let bytes: Vec<_> = pixels.into_iter().flatten().collect();
+    app.services.clipboard_set_image.as_mut().ok_or("Системный буфер недоступен")?(b.width(), b.height(), &bytes)?;
+    app.ui.status_error = false;
+    app.ui.status = "Изображение в буфере. Выбери поле ввода ChatGPT и вставь через Ctrl+V.".into();
+    Ok(())
+}
+
+pub(crate) fn native_input(app: &mut PhotocraftApp, raw: &mut egui::RawInput) {
+    if raw.viewport_id != ViewportId::ROOT {
+        return;
+    }
+    if let Some(modifiers) = raw.events.iter().find_map(|event| match event {
+        egui::Event::PointerButton { pressed: true, modifiers, .. } => Some(*modifiers),
+        _ => None,
+    }) && let Some(focus) = app.services.browser_editor_focus.as_mut()
+        && focus()
+    {
+        raw.events.insert(0, egui::Event::ModifiersChanged(modifiers));
+    }
+    if app.services.browser_image.is_none() {
+        return;
+    }
+    let result = app.browser_gallery.show_project(app.session.active(), app.services.browser_storage.as_deref());
+    status(app, result);
+    if let Some(read) = app.services.browser_image.as_mut() {
+        let result = match read() {
+            Ok(Some((doc, w, h, bytes))) if app.session.active().is_some_and(|d| d.doc.id.0 == doc) => app.browser_gallery.capture((w, h, bytes)),
+            Ok(_) => Ok(()),
+            Err(e) => Err(e),
+        };
+        status(app, result);
+    }
+}
+
 pub(crate) fn body(app: &mut PhotocraftApp, ui: &mut Ui) {
     if app.services.browser_poc.is_none() {
         ui.label(tl!("This experiment requires the Windows browser host.").to_string());
         return;
     }
-    let (_, rect) = ui.allocate_space(ui.available_size());
+    ui.horizontal_wrapped(|ui| {
+        for (caption, explanation, command, enabled) in [
+            ("▧ Слой", "Копировать пиксели активного слоя", "layer", app.session.active().is_some()),
+            ("▣ Выделение", "Копировать видимую композицию внутри выделения", "selection", app.session.active().is_some_and(|d| d.doc.selection.is_some())),
+            ("▱ Всё", "Копировать весь видимый холст", "canvas", app.session.active().is_some()),
+            ("▤ Ctrl+V", "Вставить системный буфер в поле ввода ChatGPT", "paste", true),
+            ("⟳ Обновить", "Перезагрузить текущую страницу", "reload", true),
+        ] {
+            if ui.add_enabled(enabled, egui::Button::new(caption).min_size(egui::vec2(39.0, 27.0))).on_hover_text(explanation).clicked() {
+                let result = match command {
+                    "paste" | "reload" => action(app, command),
+                    _ => copy(app, command),
+                };
+                status(app, result);
+            }
+        }
+        ui.menu_button("⚙", |ui| {
+            for (label, command) in [
+                ("Открыть ChatGPT", "home"),
+                ("Назад", "back"),
+                ("Закрыть дополнительную вкладку", "close-tab"),
+                ("Child HWND", "mode-a"),
+                ("Composition Controller", "mode-b"),
+            ] {
+                if ui.button(label).clicked() {
+                    let result = action(app, command);
+                    status(app, result);
+                    ui.close();
+                }
+            }
+            ui.hyperlink_to("Microsoft Edge WebView2 Runtime", "https://developer.microsoft.com/microsoft-edge/webview2/");
+            if ui.add_enabled(app.services.browser_storage.is_some(), egui::Button::new("Папка несохранённых проектов")).clicked()
+                && let (Some(folder), Some(open)) = (&app.services.browser_storage, app.services.browser_open_folder.as_mut())
+            {
+                let result = std::fs::create_dir_all(folder).map_err(|e| e.to_string()).and_then(|()| open(folder));
+                status(app, result);
+                ui.close();
+            }
+        })
+        .response
+        .on_hover_text("Настройки ChatGPT");
+    });
+    let available = ui.available_height();
+    let collapsed = app.browser_gallery.collapsed || available < 208.0;
+    let gallery_height = if collapsed { 33.0 } else { app.browser_gallery.height.min(available - 90.0) };
+    let browser_height = (available - gallery_height - 10.0).max(0.0);
+    let (_, rect) = ui.allocate_space(egui::vec2(ui.available_width(), browser_height));
     ui.interact(rect.intersect(ui.clip_rect()), widget(), Sense::hover());
+
+    let (grip, drag) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 8.0), Sense::drag());
+    ui.painter().rect_filled(egui::Rect::from_center_size(grip.center(), egui::vec2(32.0, 3.0)), 2, ui.visuals().widgets.noninteractive.fg_stroke.color);
+    if drag.on_hover_cursor(egui::CursorIcon::ResizeVertical).dragged() && !collapsed {
+        let max = (available - 100.0).max(144.0);
+        app.browser_gallery.height = (app.browser_gallery.height - ui.input(|i| i.pointer.delta().y)).clamp(144.0, max);
+    }
+
+    ui.horizontal(|ui| {
+        ui.strong(format!("Галерея ({})", app.browser_gallery.items_count()));
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            let arrow = if app.browser_gallery.collapsed { "⌃" } else { "⌄" };
+            if ui.button(arrow).on_hover_text("Свернуть или раскрыть галерею").clicked() {
+                app.browser_gallery.collapsed = !app.browser_gallery.collapsed;
+            }
+            if ui.add_enabled(app.browser_gallery.selected_count() > 0, egui::Button::new("♲")).on_hover_text("Удалить выбранные PNG").clicked()
+            {
+                app.browser_gallery.confirm_delete();
+            }
+            if ui.add_enabled(app.browser_gallery.folder().is_some(), egui::Button::new("▱")).on_hover_text("Открыть папку галереи").clicked()
+                && let (Some(folder), Some(open)) = (app.browser_gallery.folder(), app.services.browser_open_folder.as_mut())
+            {
+                let result = std::fs::create_dir_all(folder).map_err(|e| e.to_string()).and_then(|()| open(folder));
+                status(app, result);
+            }
+        });
+    });
+    if !collapsed {
+        let height = (ui.available_height() - 38.0).max(0.0);
+        let gallery_top = ui.next_widget_position().y;
+        if app.browser_gallery.items_count() == 0 {
+            ui.label("Галерея пока пуста");
+        } else {
+            app.browser_gallery.draw(ui, height);
+        }
+        ui.add_space((gallery_top + height - ui.next_widget_position().y).max(0.0));
+        let n = app.browser_gallery.selected_count();
+        let insert = if n <= 1 { "Добавить новым слоем".to_owned() } else { format!("Добавить новыми слоями ({n})") };
+        if ui.add_enabled(n > 0 && app.session.active().is_some(), egui::Button::new(insert).min_size(egui::vec2(ui.available_width(), 32.0))).clicked() {
+            let result = app.browser_gallery.insert(&mut app.session);
+            status(app, result);
+        }
+    }
+    let result = app.browser_gallery.dialogs(ui.ctx());
+    status(app, result);
 }
 
 fn bounds(ctx: &Context) -> Option<[i32; 4]> {
@@ -51,11 +198,19 @@ pub(crate) fn sync(app: &mut PhotocraftApp, ctx: &Context) {
     let dock_visible = ctx.data(|d| d.get_temp::<u64>(Id::unique("webview-dock-pass"))) == Some(ctx.cumulative_pass_nr());
     let visible = dock_visible && super::panel_docking::is_front(app, "chatgptBrowser");
     let rect = visible.then(|| bounds(ctx)).flatten();
-    if let Some(service) = app.services.browser_poc.as_mut()
-        && let Err(message) = service(rect)
-    {
-        app.ui.status_error = true;
-        app.ui.status = message;
+    if let Some(service) = app.services.browser_poc.as_mut() {
+        let result = service(rect);
+        status(app, result);
+    }
+    let active = app.session.active().map(|d| d.doc.id);
+    if rect.is_some() && active != app.browser_gallery.doc_sent && app.services.browser_action.is_some() {
+        let result = action(app, &format!("document {}", active.map_or(0, |id| id.0)));
+        if result.is_ok() {
+            app.browser_gallery.doc_sent = active;
+        }
+        status(app, result);
+    } else if rect.is_none() {
+        app.browser_gallery.doc_sent = None;
     }
 }
 

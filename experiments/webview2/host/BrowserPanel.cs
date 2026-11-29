@@ -18,7 +18,6 @@ namespace PhotoCraft.BrowserExperiment
         private readonly Grid content = new Grid();
         private readonly TextBlock state = new TextBlock { TextWrapping = TextWrapping.Wrap };
         private readonly TextBlock origin = new TextBlock { TextTrimming = TextTrimming.CharacterEllipsis };
-        private readonly WrapPanel tools = new WrapPanel();
         private readonly List<IWebView2> tabs = new List<IWebView2>();
         private readonly HashSet<CoreWebView2DownloadOperation> downloads = new HashSet<CoreWebView2DownloadOperation>();
         private readonly bool smoke;
@@ -34,34 +33,12 @@ namespace PhotoCraft.BrowserExperiment
         {
             this.smoke = smoke;
             profile = Path.Combine(Program.Root, smoke ? "RunnerProfile" : "WebView2Profile");
-            var bar = new StackPanel();
-            DockPanel.SetDock(bar, Dock.Top);
-            RootVisual.Children.Add(bar);
-            bar.Children.Add(tools);
-            bar.Children.Add(origin);
-            bar.Children.Add(state);
             RootVisual.Children.Add(content);
-            Button("ChatGPT", () => { if (Current != null) Current.Navigate(Program.Home); });
-            Button("Blank", () => Current?.Navigate("about:blank"));
-            Button("Back", () => { if (Current?.CanGoBack == true) Current.GoBack(); else ClosePopup(); });
-            Button("Close tab", ClosePopup);
-            Button("Child HWND", async () => await Start(false));
-            Button("Composition", async () => await Start(true));
-            Button("Folder…", ChooseFolder);
-            Button("Cancel downloads", () => { foreach (var op in downloads.ToArray()) op.Cancel(); });
-            Button("Clear profile…", ClearProfile);
         }
 
         internal Task<bool> StartInitial() => Start(runnerMode == "composition-blank");
 
         private CoreWebView2 Current => tabs.LastOrDefault()?.CoreWebView2;
-        private void Button(string label, Action action)
-        {
-            var button = new Button { Content = label, Margin = new Thickness(2), Padding = new Thickness(4, 1, 4, 1) };
-            button.Click += (_, __) => action();
-            tools.Children.Add(button);
-        }
-
         private static bool Web(string url) =>
             Uri.TryCreate(url, UriKind.Absolute, out var uri) && uri.Scheme == Uri.UriSchemeHttps && string.IsNullOrEmpty(uri.UserInfo);
 
@@ -70,6 +47,11 @@ namespace PhotoCraft.BrowserExperiment
             // Limit diagnostics to HRESULT; URLs and auth parameters can appear in exception messages.
             MarkSmoke($"controller error {error.GetType().Name} 0x{error.HResult:X8}");
             state.Text = $"Browser failed (0x{error.HResult:X8}). Select a mode to retry.";
+            if (!RootVisual.Children.Contains(state))
+            {
+                RootVisual.Children.Insert(0, state);
+                DockPanel.SetDock(state, Dock.Top);
+            }
         }
 
         internal async Task<bool> Start(bool useComposition)
@@ -81,6 +63,7 @@ namespace PhotoCraft.BrowserExperiment
             try
             {
                 CloseAll();
+                RootVisual.Children.Remove(state);
                 composition = useComposition;
                 state.Text = "Starting WebView2…";
                 if (environment == null)
@@ -135,13 +118,9 @@ namespace PhotoCraft.BrowserExperiment
             catch (WebView2RuntimeNotFoundException)
             {
                 MarkSmoke("runtime missing");
-                state.Text = "Microsoft Edge WebView2 Runtime is required.";
-                if (!missingLink)
-                {
-                    Button("Microsoft Runtime download", () =>
-                        Process.Start(new ProcessStartInfo(Program.RuntimeUrl) { UseShellExecute = true }));
-                    missingLink = true;
-                }
+                state.Text = "Microsoft Edge WebView2 Runtime is required. Use the Runtime link in the panel settings.";
+                RootVisual.Children.Insert(0, state);
+                DockPanel.SetDock(state, Dock.Top);
                 return false;
             }
             catch (Exception ex) { if (!disposed) ShowError(ex); return false; }
@@ -151,7 +130,6 @@ namespace PhotoCraft.BrowserExperiment
         {
             if (smoke) File.AppendAllText(Path.Combine(Path.GetTempPath(), "photocraft-controller-test.txt"), step + Environment.NewLine);
         }
-        private bool missingLink;
 
         private async Task<IWebView2> AddTab()
         {
@@ -197,7 +175,7 @@ namespace PhotoCraft.BrowserExperiment
                 };
                 core.WindowCloseRequested += (_, __) => { if (Current == core) ClosePopup(); };
                 core.ProcessFailed += (_, e) => state.Text = $"WebView2 process failed: {e.ProcessFailedKind}. Select a mode to restart.";
-                core.DownloadStarting += OnDownload;
+                if (smoke) core.DownloadStarting += OnDownload;
                 return view;
             }
             catch
@@ -303,6 +281,6 @@ namespace PhotoCraft.BrowserExperiment
             Current.Navigate("about:blank");
             return await done.Task;
         }
-        public void Dispose() { disposed = true; CloseAll(); }
+        public void Dispose() { clipboardTimer?.Stop(); disposed = true; CloseAll(); }
     }
 }

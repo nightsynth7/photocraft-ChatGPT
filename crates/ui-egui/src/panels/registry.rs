@@ -102,7 +102,10 @@ const BRUSHES_HEIGHTS: DockHeights = DockHeights::new(170.0).compact(120.0).fill
 /// float or open below the canvas.
 pub(crate) static PANELS: &[PanelEntry] = &[
     #[cfg(feature = "webview2-poc")]
-    panel("chatgptBrowser", || tl!("ChatGPT Browser").to_string(), "info", LEAST, super::browser_poc::body),
+    PanelEntry {
+        heights: Some(DockHeights::new(420.0).compact(220.0).fill(160.0)),
+        ..panel("chatgptBrowser", || "ChatGPT".to_owned(), "info", 145.0, super::browser_poc::body)
+    },
     PanelEntry { min: [0.0, 0.0], ..panel(TOOLBAR, || tl!("Tools").to_string(), "move", 0.0, drawn_by_group_view) },
     // The Color panel sizes its field to the group and scrolls its slider modes itself (#6000).
     PanelEntry {

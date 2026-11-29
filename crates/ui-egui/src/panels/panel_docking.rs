@@ -240,6 +240,8 @@ impl DockPanels<String> for Panels<'_> {
     /// which every version holds.
     fn content(&self, panel: &String) -> Option<u64> {
         match panel.as_str() {
+            #[cfg(feature = "webview2-poc")]
+            "chatgptBrowser" => None,
             CANVAS => Some(super::region_versions::canvas(self.app)),
             TOOLBAR => Some(super::region_versions::toolbar(self.app)),
             id if !is_front(self.app, id) => Some(super::region_versions::hidden_panel(self.app)),

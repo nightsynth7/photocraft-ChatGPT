@@ -209,6 +209,8 @@ impl PhotocraftApp {
             slow_frames: Default::default(),
             prefs_rt: Default::default(),
             updates_rt: Default::default(),
+            #[cfg(feature = "webview2-poc")]
+            browser_gallery: Default::default(),
             discard: None,
             parked_save: None,
             save_dirs: HashMap::new(),
@@ -280,6 +282,8 @@ impl eframe::App for PhotocraftApp {
 
     /// Drain the platform's optional WinTab queue before the frame's input is processed.
     fn raw_input_hook(&mut self, ctx: &egui::Context, raw_input: &mut egui::RawInput) {
+        #[cfg(feature = "webview2-poc")]
+        crate::panels::browser_poc::native_input(self, raw_input);
         let frame_start = gpu_canvas::now_ms();
         self.framework_before_input(ctx);
         #[cfg(not(target_arch = "wasm32"))]

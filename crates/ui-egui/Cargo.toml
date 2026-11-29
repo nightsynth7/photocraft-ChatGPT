@@ -8,7 +8,7 @@ license.workspace = true
 workspace = true
 
 [features]
-webview2-poc = []
+webview2-poc = ["dep:image", "dep:png"]
 # craft's component derives gate their story-suite registrations on a crate's own `suite` feature
 # (storytold/craft-libs#2363); without one they need craft's test kit in every build. PhotoCraft runs
 # no craft story suite, so this stays off.
@@ -54,6 +54,8 @@ serde_json = { workspace = true }
 toml = { version = "1.1", default-features = false, features = ["std", "serde"] }
 log = { workspace = true }
 base64 = "0.23"
+image = { workspace = true, optional = true, features = ["png"] }
+png = { version = "0.18", optional = true }
 web-time = { workspace = true }
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]

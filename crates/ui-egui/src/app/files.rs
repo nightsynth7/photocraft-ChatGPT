@@ -663,6 +663,8 @@ impl PhotocraftApp {
     fn saved_inner(&mut self, doc: DocId, revision: u64, path: &str, warnings: &[String], copy: bool, kind: SaveKind) {
         // Per-output Image Assets failures from the after-save hook, reported with this save (#11117).
         let mut asset_errors: Vec<String> = Vec::new();
+        #[cfg(feature = "webview2-poc")]
+        let mut warnings_for_gallery = None;
         // The successful outputs and their folder, kept for the partial-failure status line.
         let mut asset_ok = 0usize;
         let mut asset_dir = String::new();
@@ -683,6 +685,14 @@ impl PhotocraftApp {
             // document was closed, when there is nothing left to record).
             let _ = self.with_document(doc, |app| {
                 if arm && app.session.active().is_some() {
+                    #[cfg(feature = "webview2-poc")]
+                    if app.services.browser_storage.is_some() {
+                        let old = app.session.active().and_then(|state| state.path.as_deref());
+                        if let Err(error) = app.browser_gallery.saved(doc, old, path) {
+                            eprintln!("PhotoCraft ChatGPT gallery: {error}");
+                            warnings_for_gallery = Some(error);
+                        }
+                    }
                     app.session.saved_to(path.to_string());
                     // The job locked the document, but record the revision that was written.
                     if let Some(st) = app.session.active_mut() {
@@ -728,6 +738,11 @@ impl PhotocraftApp {
         self.ui.status_error = false;
         let what = crate::i18n::fmt(tl!("Saved {name}"), &[("name", file_open::display_name(path).as_str())]);
         notices::io_warnings(self, &what, warnings);
+        #[cfg(feature = "webview2-poc")]
+        if let Some(error) = warnings_for_gallery {
+            self.ui.status_error = true;
+            self.ui.status = format!("PSD сохранён. Галерея осталась в прежней папке: {error}");
+        }
         // #11117: a successful save whose Image Assets partially failed must say which outputs
         // did not land, and of which document: the status keeps the full saved path (same-named
         // documents only differ by their folder) and what did go out, the notice lists every failure.
